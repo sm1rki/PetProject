@@ -5,36 +5,36 @@
 #include <string>
 
 enum class Cell {
-    Fille,
+    Filled,
     Empty
 };
 
 const int max_x = 7;
 const int max_y = 13;
 const std::unordered_map<char, std::vector<std::vector<Cell>>> sharps ={
-        {'O', {{Cell::Fille, Cell::Fille}, 
-               {Cell::Fille, Cell::Fille}}
+        {'O', {{Cell::Filled, Cell::Filled}, 
+               {Cell::Filled, Cell::Filled}}
         },
-        {'T', {{Cell::Fille, Cell::Fille, Cell::Fille}, 
-               {Cell::Empty, Cell::Fille, Cell::Empty}}
+        {'T', {{Cell::Filled, Cell::Filled, Cell::Filled}, 
+               {Cell::Empty, Cell::Filled, Cell::Empty}}
         },
-        {'L', {{Cell::Fille, Cell::Empty}, 
-               {Cell::Fille, Cell::Empty},
-               {Cell::Fille, Cell::Fille}}
+        {'L', {{Cell::Filled, Cell::Empty}, 
+               {Cell::Filled, Cell::Empty},
+               {Cell::Filled, Cell::Filled}}
         },
-        {'Z', {{Cell::Fille, Cell::Fille, Cell::Empty}, 
-               {Cell::Empty, Cell::Fille, Cell::Empty},
-               {Cell::Empty, Cell::Fille, Cell::Fille}}
+        {'Z', {{Cell::Filled, Cell::Filled, Cell::Empty}, 
+               {Cell::Empty, Cell::Filled, Cell::Empty},
+               {Cell::Empty, Cell::Filled, Cell::Filled}}
         },
-        {'S', {{Cell::Empty, Cell::Fille, Cell::Fille}, 
-               {Cell::Empty, Cell::Fille, Cell::Empty},
-               {Cell::Fille, Cell::Fille, Cell::Empty}}
+        {'S', {{Cell::Empty, Cell::Filled, Cell::Filled}, 
+               {Cell::Empty, Cell::Filled, Cell::Empty},
+               {Cell::Filled, Cell::Filled, Cell::Empty}}
         },
-        {'I', {{Cell::Fille, Cell::Fille, Cell::Fille, Cell::Fille}}
+        {'I', {{Cell::Filled, Cell::Filled, Cell::Filled, Cell::Filled}}
         },
-        {'J', {{Cell::Empty, Cell::Fille}, 
-               {Cell::Empty, Cell::Fille},
-               {Cell::Fille, Cell::Fille}}
+        {'J', {{Cell::Empty, Cell::Filled}, 
+               {Cell::Empty, Cell::Filled},
+               {Cell::Filled, Cell::Filled}}
         },
     };
 
@@ -53,15 +53,6 @@ class Sharp {
             return shape;
         }
 
-        void PrintShape() const{
-            for (const auto& line : shape) {
-                for (const auto& elem : line) {
-                    std::cout << std::left << std::setw(2) << cellToChar(elem);
-                }
-                std::cout << std::endl;
-            }
-        }
-
     private:
         std::vector<std::vector<Cell>> shape;
 };
@@ -69,10 +60,10 @@ class Sharp {
 class Tetris {
     public:
 
-        Tetris(){
-            current_sharp_.SetShape('T');
-            next_sharp_.SetShape('O');
-        }
+    Tetris(){
+        current_sharp_.SetShape('T');
+        next_sharp_.SetShape('O');
+    }
 
     void Print() const {
         for (const auto& line : ground_) {
@@ -81,7 +72,21 @@ class Tetris {
             }
             std::cout << std::endl;
         }
-        current_sharp_.PrintShape();
+    }
+
+    void LockCurrentShape(){
+        const std::vector<std::vector<Cell>>& sharp_matrix = current_sharp_.GetShape();
+        for(int s_y = 0; s_y < sharp_matrix.size(); ++s_y){
+            for(int s_x = 0; s_x < sharp_matrix[s_y].size(); ++s_x){
+
+                int x = current_x_ + s_x;
+                int y = current_y_ + s_y;
+                
+                if(sharp_matrix[s_y][s_x] == Cell::Filled){
+                    ground_[y][x] = sharp_matrix[s_y][s_x];
+                }
+            }
+        }
     }
 
 private:
@@ -93,6 +98,8 @@ private:
 
     Sharp current_sharp_;
     Sharp next_sharp_;
+    int current_x_ = 2;
+    int current_y_ = 0;
 };
 
 int main() {
