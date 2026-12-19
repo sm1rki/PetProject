@@ -5,6 +5,9 @@
 #include <string>
 #include <random>
 #include <chrono>
+#include <thread>
+#include <conio.h>
+#include <windows.h>
 
 enum class Cell {
     Filled,
@@ -15,6 +18,7 @@ using Tetra = std::vector<std::vector<Cell>>;
 
 const int max_x = 7;
 const int max_y = 13;
+const auto tick = std::chrono::milliseconds(10);
 const std::unordered_map<char, Tetra> sharps ={
         {'O', {{Cell::Filled, Cell::Filled}, 
                {Cell::Filled, Cell::Filled}}
@@ -46,6 +50,15 @@ std::string cellToChar(Cell element){
     return element == Cell::Empty ? "." : "[]";
 }
 
+void HideCursor() {
+    HANDLE console = GetStdHandle(STD_OUTPUT_HANDLE);
+    CONSOLE_CURSOR_INFO cursorInfo;
+
+    GetConsoleCursorInfo(console, &cursorInfo);
+    cursorInfo.bVisible = FALSE;
+
+    SetConsoleCursorInfo(console, &cursorInfo);
+}
 
 class Sharp {
     public:
@@ -82,6 +95,21 @@ class Tetris {
         current_sharp_ = next_sharp_;
         GenerateNextSharp();
         SetStart();
+        HideCursor();
+    }
+
+
+
+    bool IsGameOver() const {
+    return game_over_;
+    }
+
+    void RotateCurrentSharp(){
+        const Sharp old = current_sharp_;
+        current_sharp_.Rotate();
+        if (!CanMove(0, 0)){
+            current_sharp_ = old;
+        }
     }
 
     void SetStart(){
@@ -157,21 +185,74 @@ class Tetris {
                 }
             }
         }
+        score_ += 40;
         current_sharp_ = next_sharp_;
+        ClearLines();
         GenerateNextSharp();
         SetStart();
-        if(game_over_){
-               
+    }
+
+    void ClearLines(){
+        for (int y = ground_.size()-1; y >= 0; --y){
+            if (!IsLineFull(y)){
+                continue;
+            }
+            ground_.erase(ground_.begin() + y);
+            ground_.insert(ground_.begin(), std::vector<Cell>(max_x, Cell::Empty));
+            ++y;
         }
     }
 
-    void Print() const {
-        for (const auto& line : ground_) {
-            for (const auto& elem : line) {
-                std::cout << std::left << std::setw(2) << cellToChar(elem);
+    bool IsLineFull(int y) const{
+        for (int x = 0; x < ground_[0].size(); ++x){
+            if(ground_[y][x] == Cell::Empty){
+                return false;
             }
-            std::cout << std::endl;
         }
+        return true;
+    }
+
+    void Update(double deltaSeconds){
+        fall_accumulator_ += deltaSeconds;
+        if (fall_accumulator_ >= 1){
+            MoveBottom();
+            fall_accumulator_ -= 1;
+        }
+    }
+
+    void Input(int key){
+        switch (key){
+            case 72: RotateCurrentSharp(); break;
+            case 80: MoveBottom(); break;
+            case 77: MoveRight(); break;
+            case 75: MoveLeft(); break;
+            default: break;
+        } 
+    }
+
+    void ClearConsole() const {
+    HANDLE console = GetStdHandle(STD_OUTPUT_HANDLE);
+    COORD position = {0, 0};
+    SetConsoleCursorPosition(console, position);
+    }
+
+    void Print() const {
+        ClearConsole();
+        const Tetra& sharp_matrix = current_sharp_.GetShape();
+        for (int y = 0; y < ground_.size(); ++y) {
+            for (int x = 0; x < ground_[0].size(); ++x) {
+                bool inside = y >= current_y_ && y < current_y_ + sharp_matrix.size() && x >= current_x_ && x < current_x_ + sharp_matrix[0].size();
+                int s_x = x - current_x_;
+                int s_y = y - current_y_;
+                if (inside && sharp_matrix[s_y][s_x] == Cell::Filled){
+                    std::cout << std::left << std::setw(2) << cellToChar(sharp_matrix[s_y][s_x]);
+                } else{
+                    std::cout << std::left << std::setw(2) << cellToChar(ground_[y][x]);
+                }
+            }
+            std::cout << "\n";
+        }
+        std::cout << "\nСчёт: " << score_;
     }
 
 private:
@@ -183,9 +264,26 @@ private:
     int current_y_ = 0;
     std::mt19937 rng_{std::random_device{}()};
     std::uniform_int_distribution<int> dist_{0, 6};
+    double fall_accumulator_ = 0.0;
+    int score_ = 0;
 };
 
 int main() {
+    SetConsoleOutputCP(CP_UTF8);
+    SetConsoleCP(CP_UTF8);
     Tetris game;
-    game.Print();
+    auto last_fall = std::chrono::steady_clock::now();
+    while(!game.IsGameOver()){
+        auto now = std::chrono::steady_clock::now();
+        double delta_seconds = std::chrono::duration<double>(now - last_fall).count();
+        last_fall = now;
+        game.Update(delta_seconds);
+        if(kbhit()){
+            int key = _getch();
+            game.Input(key == 0 || key == 224 ? _getch() : key);
+        }
+        game.Print();
+
+        std::this_thread::sleep_for(tick);
+    }
 }
