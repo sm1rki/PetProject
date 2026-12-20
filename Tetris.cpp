@@ -8,6 +8,7 @@
 #include <thread>
 #include <conio.h>
 #include <windows.h>
+#include <fstream>
 
 enum class Cell {
     Filled,
@@ -16,9 +17,9 @@ enum class Cell {
 
 using Tetra = std::vector<std::vector<Cell>>;
 
-const int max_x = 8;
+const int max_x = 9;
 const int max_y = 14;
-const auto tick = std::chrono::milliseconds(10);
+const auto tick = std::chrono::milliseconds(50);
 const std::unordered_map<char, Tetra> sharps ={
         {'o', {{Cell::Filled, Cell::Filled}, 
                {Cell::Filled, Cell::Filled}}
@@ -105,14 +106,16 @@ class Tetris {
     public:
 
     Tetris(){
+        std::ifstream in("record.txt");
+        if (in.is_open()){
+            in >> max_score_;
+        }
         GenerateNextSharp();
         current_sharp_ = next_sharp_;
         GenerateNextSharp();
         SetStart();
         HideCursor();
     }
-
-
 
     bool IsGameOver() const {
     return game_over_;
@@ -203,6 +206,7 @@ class Tetris {
         score_ += sharp_matrix.size() * sharp_matrix[0].size() * 10;
         ClearLines();
         current_sharp_ = next_sharp_;
+        max_score_ = max(max_score_, score_);
         GenerateNextSharp();
         SetStart();
     }
@@ -216,6 +220,12 @@ class Tetris {
             ground_.insert(ground_.begin(), std::vector<Cell>(max_x, Cell::Empty));
             score_ += current_sharp_.GetShape()[0].size() * 10;
             ++y;
+            ++count_to_difficult_up_;
+            if (count_to_difficult_up_ >= 5){
+                count_to_difficult_up_ -= 5;
+                ++difficult_;
+                fall_accumulator_size_ -= 0.2;
+            }
         }
     }
 
@@ -230,9 +240,9 @@ class Tetris {
 
     void Update(double deltaSeconds){
         fall_accumulator_ += deltaSeconds;
-        if (fall_accumulator_ >= 1){
+        if (fall_accumulator_ >= fall_accumulator_size_){
             MoveBottom();
-            fall_accumulator_ -= 1;
+            fall_accumulator_ -= fall_accumulator_size_;
         }
     }
 
@@ -252,6 +262,22 @@ class Tetris {
         SetConsoleCursorPosition(console, position);
     }
 
+    void PrintNextSharp() const {
+        const Tetra& sharp_matrix = next_sharp_.GetShape();
+        for (int y = 0; y < 3; ++y) {
+            for (int x = 0; x < 5; ++x) {
+                if (y < sharp_matrix.size() && x < sharp_matrix[y].size()) {
+                std::cout << std::left << std::setw(2)
+                          << cellToChar(sharp_matrix[y][x]);
+                }
+                else {
+                    std::cout << std::left << std::setw(2) << cellToChar(Cell::Empty);
+                }
+            }
+            std::cout << "\n";
+        }
+    }
+
     void Print() const {
         ClearConsole();
         const Tetra& sharp_matrix = current_sharp_.GetShape();
@@ -268,9 +294,17 @@ class Tetris {
             }
             std::cout << "\n";
         }
-        std::cout << "\nСчёт: " << score_;
+        std::cout << "\nСчёт: " << score_ << " Сложность: "<< difficult_ << "\nСледующий:\n";
+        PrintNextSharp();
     }
 
+    int GetScore() const{
+        return score_;
+    }
+
+    int GetMaxScore() const{
+        return max_score_;
+    }
 private:
     Tetra ground_ = Tetra(max_y, std::vector<Cell>(max_x, Cell::Empty));
     Sharp current_sharp_;
@@ -281,25 +315,41 @@ private:
     std::mt19937 rng_{std::random_device{}()};
     std::uniform_int_distribution<int> dist_{0, 11};
     double fall_accumulator_ = 0.0;
+    double fall_accumulator_size_ = 1.0;
     int score_ = 0;
+    int max_score_ = 0;
+    int difficult_ = 1;
+    int count_to_difficult_up_ = 0;
 };
 
 int main() {
     SetConsoleOutputCP(CP_UTF8);
     SetConsoleCP(CP_UTF8);
-    Tetris game;
-    auto last_fall = std::chrono::steady_clock::now();
-    while(!game.IsGameOver()){
-        auto now = std::chrono::steady_clock::now();
-        double delta_seconds = std::chrono::duration<double>(now - last_fall).count();
-        last_fall = now;
-        game.Update(delta_seconds);
-        if(kbhit()){
-            int key = _getch();
-            game.Input(key == 0 || key == 224 ? _getch() : key);
-        }
-        game.Print();
+    while (true){
+        Tetris game;
+        auto last_fall = std::chrono::steady_clock::now();
+        while(!game.IsGameOver()){
+            auto now = std::chrono::steady_clock::now();
+            double delta_seconds = std::chrono::duration<double>(now - last_fall).count();
+            last_fall = now;
+            game.Update(delta_seconds);
+            if(kbhit()){
+                int key = _getch();
+                game.Input(key == 0 || key == 224 ? _getch() : key);
+            }
+            game.Print();
 
-        std::this_thread::sleep_for(tick);
+            std::this_thread::sleep_for(tick);
+        }
+        std::cout << "Игра окончена. Счёт: " << game.GetScore() << " Лучший счёт: " << game.GetMaxScore() << " Начать снова? y/n\n";
+        char ans;
+        std::cin >> ans;
+        if(ans != 'y' && ans != 'Y'){
+            std::ofstream out("record.txt");
+            out << game.GetMaxScore();
+            break;
+        }
+        std::cout << "\x1B[2J\x1B[H";
+        std::cout.flush();
     }
 }
