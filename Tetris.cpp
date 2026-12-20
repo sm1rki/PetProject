@@ -16,14 +16,22 @@ enum class Cell {
 
 using Tetra = std::vector<std::vector<Cell>>;
 
-const int max_x = 7;
-const int max_y = 13;
+const int max_x = 8;
+const int max_y = 14;
 const auto tick = std::chrono::milliseconds(10);
 const std::unordered_map<char, Tetra> sharps ={
-        {'O', {{Cell::Filled, Cell::Filled}, 
+        {'o', {{Cell::Filled, Cell::Filled}, 
                {Cell::Filled, Cell::Filled}}
         },
+        {'O', {{Cell::Filled, Cell::Filled, Cell::Filled},
+               {Cell::Filled, Cell::Filled, Cell::Filled},
+               {Cell::Filled, Cell::Filled, Cell::Filled}}
+        },
+        {'t', {{Cell::Filled, Cell::Filled, Cell::Filled}, 
+               {Cell::Empty, Cell::Filled, Cell::Empty}}
+        },
         {'T', {{Cell::Filled, Cell::Filled, Cell::Filled}, 
+               {Cell::Empty, Cell::Filled, Cell::Empty},
                {Cell::Empty, Cell::Filled, Cell::Empty}}
         },
         {'L', {{Cell::Filled, Cell::Empty}, 
@@ -31,19 +39,25 @@ const std::unordered_map<char, Tetra> sharps ={
                {Cell::Filled, Cell::Filled}}
         },
         {'Z', {{Cell::Filled, Cell::Filled, Cell::Empty}, 
-               {Cell::Empty, Cell::Filled, Cell::Empty},
                {Cell::Empty, Cell::Filled, Cell::Filled}}
         },
         {'S', {{Cell::Empty, Cell::Filled, Cell::Filled}, 
-               {Cell::Empty, Cell::Filled, Cell::Empty},
                {Cell::Filled, Cell::Filled, Cell::Empty}}
         },
-        {'I', {{Cell::Filled, Cell::Filled, Cell::Filled, Cell::Filled}}
+        {'i', {{Cell::Filled, Cell::Filled, Cell::Filled, Cell::Filled}}
+        },
+        {'I', {{Cell::Filled, Cell::Filled, Cell::Filled, Cell::Filled, Cell::Filled}}
         },
         {'J', {{Cell::Empty, Cell::Filled}, 
                {Cell::Empty, Cell::Filled},
                {Cell::Filled, Cell::Filled}}
         },
+        {'l', {{Cell::Empty, Cell::Filled},
+               {Cell::Filled, Cell::Filled}}
+        },
+        {'1', {{Cell::Filled, Cell::Empty}, 
+               {Cell::Filled, Cell::Filled}}
+        }
     };
 
 std::string cellToChar(Cell element){
@@ -122,7 +136,7 @@ class Tetris {
     }
 
     void GenerateNextSharp(){
-        static const std::vector<char> shape_types{'O', 'T', 'L', 'Z', 'S', 'I', 'J'};
+        static const std::vector<char> shape_types{'o', 't', 'L', 'Z', 'I', 'S', '1', 'i', 'J', 'O', 'T', 'l'};
         next_sharp_.SetShape(shape_types[dist_(rng_)]);
     }
 
@@ -166,6 +180,7 @@ class Tetris {
             --current_x_;//
         }
     }
+
     void MoveRight(){
         if(CanMove(1, 0)){
             ++current_x_;
@@ -185,9 +200,9 @@ class Tetris {
                 }
             }
         }
-        score_ += 40;
-        current_sharp_ = next_sharp_;
+        score_ += sharp_matrix.size() * sharp_matrix[0].size() * 10;
         ClearLines();
+        current_sharp_ = next_sharp_;
         GenerateNextSharp();
         SetStart();
     }
@@ -199,6 +214,7 @@ class Tetris {
             }
             ground_.erase(ground_.begin() + y);
             ground_.insert(ground_.begin(), std::vector<Cell>(max_x, Cell::Empty));
+            score_ += current_sharp_.GetShape()[0].size() * 10;
             ++y;
         }
     }
@@ -231,9 +247,9 @@ class Tetris {
     }
 
     void ClearConsole() const {
-    HANDLE console = GetStdHandle(STD_OUTPUT_HANDLE);
-    COORD position = {0, 0};
-    SetConsoleCursorPosition(console, position);
+        HANDLE console = GetStdHandle(STD_OUTPUT_HANDLE);
+        COORD position = {0, 0};
+        SetConsoleCursorPosition(console, position);
     }
 
     void Print() const {
@@ -263,7 +279,7 @@ private:
     int current_x_ = 2;
     int current_y_ = 0;
     std::mt19937 rng_{std::random_device{}()};
-    std::uniform_int_distribution<int> dist_{0, 6};
+    std::uniform_int_distribution<int> dist_{0, 11};
     double fall_accumulator_ = 0.0;
     int score_ = 0;
 };
