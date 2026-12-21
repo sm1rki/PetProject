@@ -200,10 +200,10 @@ class Tetris {
                 
                 if(sharp_matrix[s_y][s_x] == Cell::Filled){
                     ground_[y][x] = sharp_matrix[s_y][s_x];
+                    score_ += 10;
                 }
             }
         }
-        score_ += sharp_matrix.size() * sharp_matrix[0].size() * 10;
         ClearLines();
         current_sharp_ = next_sharp_;
         max_score_ = max(max_score_, score_);
@@ -218,13 +218,13 @@ class Tetris {
             }
             ground_.erase(ground_.begin() + y);
             ground_.insert(ground_.begin(), std::vector<Cell>(max_x, Cell::Empty));
-            score_ += current_sharp_.GetShape()[0].size() * 10;
+            score_ += max_x * 10;
             ++y;
             ++count_to_difficult_up_;
             if (count_to_difficult_up_ >= 5){
                 count_to_difficult_up_ -= 5;
                 ++difficult_;
-                fall_accumulator_size_ -= 0.2;
+                fall_accumulator_size_ = max(01, fall_accumulator_size_ - 0.2);
             }
         }
     }
@@ -341,12 +341,12 @@ int main() {
 
             std::this_thread::sleep_for(tick);
         }
+        std::ofstream out("record.txt");
+        out << game.GetMaxScore();
         std::cout << "Игра окончена. Счёт: " << game.GetScore() << " Лучший счёт: " << game.GetMaxScore() << " Начать снова? y/n\n";
         char ans;
         std::cin >> ans;
         if(ans != 'y' && ans != 'Y'){
-            std::ofstream out("record.txt");
-            out << game.GetMaxScore();
             break;
         }
         std::cout << "\x1B[2J\x1B[H";
