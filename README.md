@@ -31,7 +31,6 @@ This project was created to practice C++ programming and apply object-oriented p
 - Arrow Left / Right — Move the piece
 - Arrow Down — Move the piece down
 - Arrow Up — Rotate the piece
-- Space — Hard drop
 
 ## Technologies
 
